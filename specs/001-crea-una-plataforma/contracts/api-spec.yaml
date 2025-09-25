@@ -1,0 +1,675 @@
+openapi: 3.0.3
+info:
+  title: Learning Platform API
+  description: API for video-based learning platform with modules and lessons
+  version: 1.0.0
+  contact:
+    name: Learning Platform
+
+servers:
+  - url: http://localhost:8000
+    description: Development server
+
+security:
+  - BearerAuth: []
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        is_admin:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+      required: [id, email, is_admin, created_at]
+
+    UserCreate:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+      required: [email, password]
+
+    Token:
+      type: object
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          example: bearer
+        expires_in:
+          type: integer
+          example: 3600
+      required: [access_token, token_type, expires_in]
+
+    Module:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          nullable: true
+        display_order:
+          type: integer
+          minimum: 1
+        is_published:
+          type: boolean
+        lesson_count:
+          type: integer
+          description: Number of published lessons in module
+        created_at:
+          type: string
+          format: date-time
+      required: [id, title, display_order, is_published, lesson_count, created_at]
+
+    ModuleCreate:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          nullable: true
+        display_order:
+          type: integer
+          minimum: 1
+      required: [title, display_order]
+
+    ModuleUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          nullable: true
+        display_order:
+          type: integer
+          minimum: 1
+        is_published:
+          type: boolean
+
+    ModuleWithProgress:
+      allOf:
+        - $ref: '#/components/schemas/Module'
+        - type: object
+          properties:
+            completed_lessons:
+              type: integer
+              description: Number of lessons completed by current user
+            total_lessons:
+              type: integer
+              description: Total number of published lessons
+            progress_percentage:
+              type: number
+              format: float
+              minimum: 0
+              maximum: 100
+
+    Lesson:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        module_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          nullable: true
+        video_type:
+          type: string
+          enum: [youtube, mp4]
+        video_url:
+          type: string
+          format: uri
+        video_duration_seconds:
+          type: integer
+          minimum: 0
+          nullable: true
+        display_order:
+          type: integer
+          minimum: 1
+        is_published:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+      required: [id, module_id, title, video_type, video_url, display_order, is_published, created_at]
+
+    LessonCreate:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          nullable: true
+        video_type:
+          type: string
+          enum: [youtube, mp4]
+        video_url:
+          type: string
+          format: uri
+        video_duration_seconds:
+          type: integer
+          minimum: 0
+          nullable: true
+        display_order:
+          type: integer
+          minimum: 1
+      required: [title, video_type, video_url, display_order]
+
+    LessonUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          nullable: true
+        video_type:
+          type: string
+          enum: [youtube, mp4]
+        video_url:
+          type: string
+          format: uri
+        video_duration_seconds:
+          type: integer
+          minimum: 0
+          nullable: true
+        display_order:
+          type: integer
+          minimum: 1
+        is_published:
+          type: boolean
+
+    LessonWithProgress:
+      allOf:
+        - $ref: '#/components/schemas/Lesson'
+        - type: object
+          properties:
+            progress:
+              $ref: '#/components/schemas/Progress'
+              nullable: true
+
+    Progress:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        lesson_id:
+          type: string
+          format: uuid
+        completed:
+          type: boolean
+        watch_time_seconds:
+          type: integer
+          minimum: 0
+        last_position_seconds:
+          type: integer
+          minimum: 0
+        completion_date:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+      required: [id, user_id, lesson_id, completed, watch_time_seconds, last_position_seconds, updated_at]
+
+    ProgressUpdate:
+      type: object
+      properties:
+        watch_time_seconds:
+          type: integer
+          minimum: 0
+        last_position_seconds:
+          type: integer
+          minimum: 0
+        completed:
+          type: boolean
+      required: [watch_time_seconds, last_position_seconds]
+
+    Error:
+      type: object
+      properties:
+        detail:
+          type: string
+        code:
+          type: string
+      required: [detail]
+
+paths:
+  /auth/register:
+    post:
+      summary: Register new user
+      description: Create a new user account
+      tags: [Authentication]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreate'
+      responses:
+        '201':
+          description: User created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          description: Invalid input data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Email already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/login:
+    post:
+      summary: User login
+      description: Authenticate user and return JWT token
+      tags: [Authentication]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                  format: email
+                password:
+                  type: string
+              required: [username, password]
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Token'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/me:
+    get:
+      summary: Get current user
+      description: Get current authenticated user information
+      tags: [Authentication]
+      responses:
+        '200':
+          description: Current user information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /modules:
+    get:
+      summary: List modules
+      description: Get all published modules with progress for current user
+      tags: [Modules]
+      responses:
+        '200':
+          description: List of modules with user progress
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ModuleWithProgress'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      summary: Create module
+      description: Create a new learning module (admin only)
+      tags: [Modules]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModuleCreate'
+      responses:
+        '201':
+          description: Module created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Module'
+        '400':
+          description: Invalid input data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /modules/{module_id}:
+    get:
+      summary: Get module
+      description: Get specific module with lessons and user progress
+      tags: [Modules]
+      parameters:
+        - name: module_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Module details with lessons
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  module:
+                    $ref: '#/components/schemas/ModuleWithProgress'
+                  lessons:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LessonWithProgress'
+        '404':
+          description: Module not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      summary: Update module
+      description: Update module details (admin only)
+      tags: [Modules]
+      parameters:
+        - name: module_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModuleUpdate'
+      responses:
+        '200':
+          description: Module updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Module'
+        '403':
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Module not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      summary: Delete module
+      description: Delete module and all its lessons (admin only)
+      tags: [Modules]
+      parameters:
+        - name: module_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Module deleted successfully
+        '403':
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Module not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /modules/{module_id}/lessons:
+    post:
+      summary: Create lesson
+      description: Create a new lesson in module (admin only)
+      tags: [Lessons]
+      parameters:
+        - name: module_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LessonCreate'
+      responses:
+        '201':
+          description: Lesson created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Lesson'
+        '403':
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Module not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /lessons/{lesson_id}:
+    get:
+      summary: Get lesson
+      description: Get specific lesson with user progress
+      tags: [Lessons]
+      parameters:
+        - name: lesson_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Lesson details with progress
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonWithProgress'
+        '404':
+          description: Lesson not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      summary: Update lesson
+      description: Update lesson details (admin only)
+      tags: [Lessons]
+      parameters:
+        - name: lesson_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LessonUpdate'
+      responses:
+        '200':
+          description: Lesson updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Lesson'
+        '403':
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Lesson not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      summary: Delete lesson
+      description: Delete lesson and associated progress (admin only)
+      tags: [Lessons]
+      parameters:
+        - name: lesson_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Lesson deleted successfully
+        '403':
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Lesson not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /lessons/{lesson_id}/progress:
+    put:
+      summary: Update lesson progress
+      description: Update user's progress for a specific lesson
+      tags: [Progress]
+      parameters:
+        - name: lesson_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProgressUpdate'
+      responses:
+        '200':
+          description: Progress updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Progress'
+        '404':
+          description: Lesson not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+tags:
+  - name: Authentication
+    description: User authentication and authorization
+  - name: Modules
+    description: Learning module management
+  - name: Lessons
+    description: Individual lesson management
+  - name: Progress
+    description: User progress tracking
